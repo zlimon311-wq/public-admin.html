@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  <title>LUI Admin Console</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      background: #070b0e;
+      color: #eafcff;
+      font-family: Arial, sans-serif;
+    }
+
+    header {
+      padding: 22px 6%;
+      border-bottom: 1px solid #1b2b31;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .logo {
+      font-weight: bold;
+      letter-spacing: 3px;
+    }
+
+    .online {
+      color: #61e7a5;
+      font-size: 11px;
+      letter-spacing: 2px;
+    }
+
+    main {
+      width: 90%;
+      max-width: 900px;
+      margin: auto;
+      padding: 45px 0;
+    }
+
+    h1 {
+      font-size: 42px;
+      margin-bottom: 8px;
+    }
+
+    .sub {
+      color: #71848b;
+      margin-bottom: 30px;
+    }
+
+    .panel {
+      background: #0c1216;
+      border: 1px solid #1c3037;
+      padding: 25px;
+      margin-bottom: 20px;
+    }
+
+    label {
+      display: block;
+      color: #6e858d;
+      font-size: 11px;
+      letter-spacing: 2px;
+      margin-bottom: 10px;
+    }
+
+    input {
+      width: 100%;
+      padding: 15px;
+      background: #070b0e;
+      border: 1px solid #263b43;
+      color: white;
+      outline: none;
+      margin-bottom: 15px;
+    }
+
+    button {
+      border: 0;
+      padding: 15px 20px;
+      background: #61def3;
+      color: #061014;
+      font-weight: bold;
+      cursor: pointer;
+      margin: 5px 5px 5px 0;
+    }
+
+    button.secondary {
+      background: #172329;
+      color: #b9d5dc;
+      border: 1px solid #294049;
+    }
+
+    .result {
+      display: none;
+      margin-top: 20px;
+      padding: 15px;
+      border: 1px solid #263b43;
+      white-space: pre-wrap;
+      word-break: break-all;
+    }
+
+    .success {
+      color: #64e6a7;
+    }
+
+    .error {
+      color: #ff7777;
+    }
+
+    .codes {
+      margin-top: 20px;
+    }
+
+    .code {
+      background: #070b0e;
+      border: 1px solid #1b3037;
+      padding: 13px;
+      margin-bottom: 8px;
+      font-family: monospace;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .copy {
+      color: #61def3;
+      cursor: pointer;
+      font-size: 12px;
+    }
+
+    @media(max-width:600px) {
+      h1 {
+        font-size: 34px;
+      }
+
+      .code {
+        display: block;
+      }
+
+      .copy {
+        display: block;
+        margin-top: 8px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+<header>
+  <div class="logo">LUI ADMIN</div>
+  <div class="online">● ADMIN CONSOLE</div>
+</header>
+
+<main>
+
+  <h1>Code Generator</h1>
+
+  <div class="sub">
+    Generate temporary access codes for the LUI Access System.
+  </div>
+
+  <section class="panel">
+
+    <label>ADMIN TOKEN</label>
+
+    <input
+      id="token"
+      type="password"
+      placeholder="Enter admin token"
+      autocomplete="off"
+    >
+
+    <label>NUMBER OF CODES</label>
+
+    <input
+      id="amount"
+      type="number"
+      min="1"
+      max="24"
+      value="24"
+    >
+
+    <button onclick="generateCodes()">
+      GENERATE CODES
+    </button>
+
+    <button
+      class="secondary"
+      onclick="copyAll()"
+    >
+      COPY ALL
+    </button>
+
+    <div
+      id="result"
+      class="result"
+    ></div>
+
+  </section>
+
+
+  <section class="panel">
+
+    <label>GENERATED CODES</label>
+
+    <div
+      id="codes"
+      class="codes"
+    >
+      No codes generated yet.
+    </div>
+
+  </section>
+
+</main>
+
+
+<script>
+
+let generatedCodes = [];
+
+
+async function generateCodes() {
+
+  const token =
+    document.getElementById("token").value.trim();
+
+  const amount =
+    Number(document.getElementById("amount").value);
+
+  const result =
+    document.getElementById("result");
+
+  const codesBox =
+    document.getElementById("codes");
+
+
+  if (!token) {
+
+    showError(
+      "Admin token is required."
+    );
+
+    return;
+  }
+
+
+  if (
+    !amount ||
+    amount < 1 ||
+    amount > 24
+  ) {
+
+    showError(
+      "You can generate 1–24 codes."
+    );
+
+    return;
+  }
+
+
+  result.style.display = "block";
+  result.className = "result";
+  result.textContent =
+    "Generating codes...";
+
+
+  try {
+
+    const response =
+      await fetch("/api/admin/generate", {
+
+        method: "POST",
+
+        headers: {
+          "Content-Type":
+            "application/json",
+
+          "Authorization":
+            "Bearer " + token
+        },
+
+        body: JSON.stringify({
+          amount: amount
+        })
+
+      });
+
+
+    const data =
+      await response.json();
+
+
+    if (!response.ok || !data.ok) {
+
+      showError(
+        data.error ||
+        "Generation failed."
+      );
+
+      return;
+    }
+
+
+    generatedCodes =
+      data.codes || [];
+
+
+    displayCodes();
+
+
+    result.className =
+      "result success";
+
+    result.textContent =
+      generatedCodes.length +
+      " code(s) generated successfully.";
+
+  } catch (error) {
+
+    showError(
+      "Server connection failed."
+    );
+
+  }
+
+}
+
+
+function displayCodes() {
+
+  const box =
+    document.getElementById("codes");
+
+
+  if (!generatedCodes.length) {
+
+    box.textContent =
+      "No codes generated.";
+
+    return;
+  }
+
+
+  box.innerHTML =
+    generatedCodes
+      .map((code, index) => {
+
+        return `
+          <div class="code">
+
+            <span>
+              ${index + 1}.
+              ${escapeHtml(code)}
+            </span>
+
+            <span
+              class="copy"
+              onclick="copyCode('${escapeHtml(code)}')"
+            >
+              COPY
+            </span>
+
+          </div>
+        `;
+
+      })
+      .join("");
+
+}
+
+
+async function copyCode(code) {
+
+  await navigator.clipboard.writeText(code);
+
+}
+
+
+async function copyAll() {
+
+  if (!generatedCodes.length) {
+
+    showError(
+      "Generate codes first."
+    );
+
+    return;
+  }
+
+
+  await navigator.clipboard.writeText(
+    generatedCodes.join("\n")
+  );
+
+
+  const result =
+    document.getElementById("result");
+
+  result.style.display =
+    "block";
+
+  result.className =
+    "result success";
+
+  result.textContent =
+    "All codes copied.";
+}
+
+
+function showError(message) {
+
+  const result =
+    document.getElementById("result");
+
+  result.style.display =
+    "block";
+
+  result.className =
+    "result error";
+
+  result.textContent =
+    message;
+}
+
+
+function escapeHtml(text) {
+
+  return String(text)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;")
+    .replaceAll("'", "&#039;");
+}
+
+</script>
+
+</body>
+  </html>
